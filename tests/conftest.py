@@ -29,7 +29,7 @@ def server():
     app.state.settings = Settings(
         dsn=make_conninfo(url, options=f"-c search_path={schema},public"),
         jwt_key=secrets.token_hex(32), webhook_secret=secrets.token_hex(32),
-        evaluation=True, workers=0, support_per_minute=3,
+        evaluation=True, demo=True, workers=0, support_per_minute=3,
     )
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))

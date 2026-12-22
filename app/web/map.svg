@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480">
+<defs>
+ <pattern id="blocks" width="103" height="77" patternUnits="userSpaceOnUse">
+  <rect width="103" height="77" fill="#ecece7"/>
+  <path d="M0 0H103V77H0ZM0 39H103M40 0V39M74 39V77" fill="none" stroke="#fff" stroke-width="5"/>
+  <path d="M7 8h26v24H7zM47 8h18v24H47zM70 8h25v9H70zM70 21h25v11H70zM7 47h23v23H7zM35 47h32v23H35zM82 47h13v23H82z" fill="#e6e6e0" opacity=".7"/>
+ </pattern>
+ <pattern id="west" href="#blocks" patternTransform="rotate(-20)"/>
+ <pattern id="east" href="#blocks" patternTransform="rotate(15) scale(.83)"/>
+ <pattern id="north" href="#blocks" patternTransform="rotate(-1) scale(.93)"/>
+ <g id="park">
+  <rect rx="10" width="130" height="86" fill="#c9e7cb"/>
+  <path d="M8 0q21 41 51 42T116 86M0 65l55-25L99 0" fill="none" stroke="#e9f4df" stroke-width="4"/>
+  <g fill="#a9d8b3"><circle cx="13" cy="38" r="5"/><circle cx="22" cy="45" r="4"/><circle cx="96" cy="54" r="5"/><circle cx="110" cy="59" r="4"/><circle cx="52" cy="76" r="5"/></g>
+ </g>
+ <path id="river" d="M-50 139C44 201 95 79 195 138S341 221 416 168 525 168 560 237 672 261 728 279 805 337 864 308"/>
+ <g id="roads" fill="none">
+  <path d="M-15 397 197 321 242 343 297 323 271 254 385 213 439 237 505 210 537 151H619L784-14M-10 356 198 279 271 254 210 88 160-12M232 510 182 373 197 321 162 237 128 116M-4 277 328 157 350 97 307-12M-5 472 109 432 149 449 335 380 430 419 520 390 700 441 784 415 817 423M280 502 257 438 183 376 95 408M-4 67 177 65 212 22 476 20 543 78 618 78 720-24M448-16 449 22 398 81 397 130 439 237 405 328 445 422 433 510M537 151 524 67 569-14M619 151 691 205 843 196M695 75 755 129 843 124M618 151 608 230 570 344 686 378 697 443M271 254 297 323 335 380 397 538M824 383 653 337 577 352 475 321 413 346 295 318M466 492 490 421 459 377 505 210M758 502 790 386 763 340 829 93M-50 230 33 203 87 341 63 392 111 515"/>
+ </g>
+</defs>
+<path fill="url(#west)" d="M0 0H800V480H0z"/>
+<path fill="url(#east)" d="M410 94 800 0V480H416L391 339 441 212Z"/>
+<path fill="url(#north)" d="M0 0H800V240L655 254 558 228 437 155 323 189 185 124 0 158Z"/>
+<use href="#park" transform="translate(-33 299) rotate(-20) scale(.8 .67)"/>
+<use href="#park" transform="translate(218 53) rotate(-2) scale(.78 .75)"/>
+<use href="#park" transform="translate(540 -22) scale(1.18 .91)"/>
+<use href="#park" transform="translate(692 101) rotate(-1) scale(.81 .78)"/>
+<use href="#park" transform="translate(293 268) rotate(-20) scale(.58 .54)"/>
+<use href="#park" transform="translate(392 381) rotate(14) scale(.8 1.2)"/>
+<use href="#park" transform="translate(576 348) rotate(15) scale(.87 .65)"/>
+<use href="#park" transform="translate(80 427) rotate(-21) scale(.85)"/>
+<use href="#river" fill="none" stroke="#cce6cf" stroke-width="53"/>
+<use href="#river" fill="none" stroke="#acdaf3" stroke-width="38"/>
+<use href="#river" fill="none" stroke="#b4def7" stroke-width="31"/>
+<use href="#roads" stroke="#dddfd8" stroke-width="14" stroke-linejoin="round"/>
+<use href="#roads" stroke="#fff" stroke-width="11" stroke-linejoin="round"/>
+<g font-family="Segoe UI, Arial, sans-serif" text-anchor="middle" font-weight="600" fill="#858c92" stroke="#f8f8f3" stroke-width="3" paint-order="stroke">
+ <g font-size="14" letter-spacing="2.3">
+  <text x="152" y="260" transform="rotate(-20 152 260)">KOREGAON PARK</text>
+  <text x="522" y="104">KALYANI NAGAR</text>
+  <text x="593" y="443" transform="rotate(14 593 443)">MUNDHWA</text>
+  <text x="86" y="78">YERAWADA</text>
+ </g>
+ <g font-weight="500" font-size="12" fill="#92999b">
+  <text x="278" y="397" transform="rotate(-19 278 397)">North Main Road</text>
+  <text x="668" y="316" transform="rotate(15 668 316)">Riverside Road</text>
+  <text x="108" y="196" transform="rotate(-20 108 196)">Lane 2</text>
+  <text x="392" y="70" transform="rotate(-48 392 70)">Nagar Road</text>
+  <text x="225" y="266" transform="rotate(70 225 266)">Lane 5</text>
+ </g>
+ <g stroke="none" font-size="12" font-weight="500">
+  <text x="248" y="171" transform="rotate(24 248 171)" fill="#387caa" font-style="italic">Mula-Mutha River</text>
+  <text x="263" y="80" fill="#4d8966">Bund Garden</text>
+  <text x="475" y="413" fill="#4d8966">Osho Garden</text>
+  <text x="742" y="144" fill="#4d8966">City Park</text>
+ </g>
+</g>
+</svg>

@@ -12,6 +12,10 @@ CREATE TABLE IF NOT EXISTS actors (
     CHECK (role <> 'restaurant' OR (lat IS NOT NULL AND lng IS NOT NULL))
 );
 
+-- NULL is the normal fleet. Each interactive demo has its own private riders.
+ALTER TABLE actors ADD COLUMN IF NOT EXISTS fleet uuid;
+CREATE INDEX IF NOT EXISTS private_fleet ON actors (fleet) WHERE fleet IS NOT NULL;
+
 -- A ping overwrites one small row. No order history or user profile is rewritten.
 CREATE TABLE IF NOT EXISTS locations (
     rider_id uuid PRIMARY KEY REFERENCES actors,
@@ -43,6 +47,21 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 CREATE INDEX IF NOT EXISTS rider_active ON orders (rider_id)
     WHERE status IN ('READY','PICKED_UP');
+CREATE INDEX IF NOT EXISTS customer_history ON orders(customer_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS order_events (
+    order_id uuid REFERENCES orders ON DELETE CASCADE,
+    status text NOT NULL,
+    occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (order_id, status)
+);
+
+CREATE TABLE IF NOT EXISTS demo_orders (
+    order_id uuid PRIMARY KEY REFERENCES orders ON DELETE CASCADE,
+    rider_id uuid NOT NULL REFERENCES actors,
+    destination text NOT NULL,
+    sample boolean NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS payments (
     event_id text PRIMARY KEY,

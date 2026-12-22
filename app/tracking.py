@@ -15,6 +15,7 @@ from .security import require
 def lookup(conn, oid, user, customer_only=False):
     row = conn.execute("""
         SELECT o.id, o.customer_id, o.restaurant_id, o.rider_id, o.status, o.total,
+               o.created_at, o.status_at,
                o.paid_at IS NOT NULL AS paid, o.drop_lat, o.drop_lng,
                EXTRACT(EPOCH FROM clock_timestamp()-o.status_at)::int AS stage_seconds,
                l.lat, l.lng, l.seen_at,
@@ -56,7 +57,7 @@ def eta(row):
 
 def view(row):
     result = {k: row[k] for k in ("id", "customer_id", "restaurant_id", "status",
-                                  "rider_id", "paid", "total")}
+                                  "rider_id", "paid", "total", "created_at", "status_at")}
     result["delivery"] = {"lat": row["drop_lat"], "lng": row["drop_lng"]}
     result["eta_seconds"] = eta(row)
     result["rider_location"] = (

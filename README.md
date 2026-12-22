@@ -4,6 +4,21 @@ A Python delivery API for taking paid orders, offering them to nearby riders, an
 
 [Backend modules](app) · [Integration tests](tests) · [Simulator](simulate.py) · [CI runs](https://github.com/omkarrr2533/tomato-live/actions)
 
+![Customer delivery tracking on desktop](docs/desktop.png)
+
+[View the mobile layout](docs/mobile.png)
+
+## Interactive tracking
+
+Start Compose and open [Tomato Live](http://127.0.0.1:8000/). The app opens a private sample delivery. See the rider move, check the ETA, expand the receipt and ask support about the order. Use **New order** to choose an item and destination. You can cancel while the kitchen is preparing your order, or watch the dispatch worker assign it and click **Finish delivery** after pickup. **My orders** restores previous journeys in the current browser session.
+
+The map is an illustrated Pune route. Addresses, rider names, motion and payments are simulated. The dashboard reads real PostgreSQL records through the order, tracking and support APIs. The browser holds a 24-hour demo customer token in session storage. It never receives a provider secret or another role's token.
+
+- Compose enables the demo by default. For a native or hosted instance, set `ENABLE_DEMO=true`. The evaluation hook remains independent.
+- A demo uses a separate restaurant and rider fleet per delivery. Normal dispatch and evaluation cannot claim these riders. A demo checkout signs a fixed-menu mock payment on the server and advances through the same payment and order functions.
+- While a tab is open it requests a simulation step every five seconds. The route uses elapsed time. Reopening the tab can advance the rider to the current step. Tracking streams receive committed snapshots.
+- This public demo creates persistent test data. Enable it only on a disposable or controlled evaluation instance. Limit requests at the hosting edge and turn off both demo and evaluation after judging.
+
 ## Run locally
 
 Use Docker Compose with a new database. Copy `.env.example` to `.env`, generate separate secrets for each blank value and set `ENABLE_EVAL=true` for a test run. Use hex for the database password so it is safe inside the connection URL.
@@ -104,10 +119,16 @@ Admins can GET `/api/ops/orders/{id}/delay` to see the current stage, time in th
 ## How dispatch stays consistent
 
 - **Queue reliability.** READY and the dispatch job commit together. Workers poll due jobs and lock the order with `FOR UPDATE SKIP LOCKED`. A crash rolls back the reservation and leaves the job available.
-- **Distance and freshness.** One location row per rider is updated in place. A GiST index narrows the search to a bounding box. An exact spherical distance filter removes its corners. The server excludes pings at least 60 seconds old. This avoids one scheduled offline timer per rider.
+- **Distance and freshness.** One location row per rider is updated in place. A GiST index narrows the search to a bounding box. An exact spherical distance filter removes its corners. The worker computes the candidate positions once per rider and uses chord distance to rank the matches. Chord and arc distance increase together on a sphere within the delivery radius. The server excludes pings at least 60 seconds old. This avoids one scheduled offline timer per rider.
 - **Parallel workers.** A rider has one slot row per unit of capacity. Pending offers reserve slots. Partial unique indexes allow only one active claim for each order and each slot. If another transaction wins after the candidate read, the insert does nothing and the job stays due.
 - **Expiry.** The worker schedules its next check at the 30-second deadline. The acceptance request locks the order and checks the wall clock again. A late request fails even if the worker has stopped. The worker expires the old claim and tries the next rider. It retries after one second when no candidate exists and skips recently expired riders for 60 seconds.
 - **Capacity release.** Acceptance, cancellation, expiry and delivery all lock the order first. Delivery or cancellation closes the claim in the same transaction, making the slot reusable.
+
+## Routing and operations
+
+- `GET /api/orders/{id}/events` returns the timestamped status history for authorized order participants. Existing orders created before this feature will only have events for later transitions.
+- `GET /api/riders/{id}/route` groups up to two assigned orders from the same restaurant when drop-offs are within 1 km. It combines pickup and orders the drops by straight-line distance from the kitchen. When riders are equally close, dispatch favors a compatible second delivery. A rider must still accept each offer. Pickup and delivery immediately update the stop list.
+- `GET /api/ops/dispatch` provides admin-only queue depth, due jobs, oldest waiting order age and fresh rider count. It excludes interactive demo traffic.
 
 ## Verification
 
@@ -115,6 +136,8 @@ Set `TEST_DATABASE_URL` to a separate PostgreSQL database whose name ends in `_t
 
 ```sh
 python -m pytest -q
+# With the demo running, Chrome installed and the Playwright package available
+python tests/browser_check.py
 python simulate.py --orders 200 --riders 100
 python simulate.py --orders 300 --riders 100 --timeout 120
 ```

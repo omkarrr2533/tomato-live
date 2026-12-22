@@ -9,21 +9,35 @@ from .security import require
 log = logging.getLogger(__name__)
 
 # Earth box is indexable. Exact distance eliminates the corners of the box.
-# Previously tried riders are considered again only after a cooldown.
+# Materialize positions once per rider, not once per slot. Chord distance (<->)
+# orders points on a sphere exactly like arc distance within our search radius.
 NEAREST = """
-    WITH origin AS (SELECT ll_to_earth(%s, %s) AS p, %s::float8 AS radius)
-    SELECT s.rider_id, s.slot
-    FROM origin, locations l JOIN rider_slots s ON s.rider_id=l.rider_id
-    WHERE l.seen_at > statement_timestamp() - interval '60 seconds'
-      AND earth_box(p,radius) @> ll_to_earth(l.lat,l.lng)
-      AND earth_distance(p,ll_to_earth(l.lat,l.lng)) <= radius
+    WITH origin AS MATERIALIZED (
+        SELECT ll_to_earth(%s,%s) AS p, %s::float8 AS radius
+    ), nearby AS MATERIALIZED (
+        SELECT l.rider_id, ll_to_earth(l.lat,l.lng) AS pos
+        FROM origin CROSS JOIN locations l JOIN actors r ON r.id=l.rider_id
+        WHERE l.seen_at > statement_timestamp() - interval '60 seconds'
+          AND r.fleet IS NOT DISTINCT FROM %s::uuid
+          AND earth_box(p,radius) @> ll_to_earth(l.lat,l.lng)
+    ), compatible AS MATERIALIZED (
+        SELECT DISTINCT a.rider_id FROM orders a JOIN orders b
+          ON a.restaurant_id=b.restaurant_id
+        WHERE b.id=%s AND a.status='READY' AND a.rider_id IS NOT NULL
+          AND earth_distance(ll_to_earth(a.drop_lat,a.drop_lng),
+                             ll_to_earth(b.drop_lat,b.drop_lng))<=1000
+    )
+    SELECT s.rider_id,s.slot
+    FROM origin CROSS JOIN nearby n JOIN rider_slots s ON s.rider_id=n.rider_id
+    LEFT JOIN compatible c ON c.rider_id=s.rider_id
+    WHERE earth_distance(p,n.pos)<=radius
       AND NOT EXISTS (
           SELECT 1 FROM offers f WHERE f.rider_id=s.rider_id AND f.slot=s.slot
           AND f.state IN ('PENDING','ACCEPTED'))
       AND NOT EXISTS (
           SELECT 1 FROM offers f WHERE f.order_id=%s AND f.rider_id=s.rider_id
           AND f.expires_at > statement_timestamp() - interval '60 seconds')
-    ORDER BY earth_distance(p,ll_to_earth(l.lat,l.lng)), s.rider_id, s.slot
+    ORDER BY p <-> n.pos, (c.rider_id IS NOT NULL) DESC, s.rider_id, s.slot
     LIMIT 1 FOR UPDATE OF s SKIP LOCKED
 """
 
@@ -31,7 +45,7 @@ NEAREST = """
 def dispatch_one(db, radius):
     with db.transaction() as conn:
         row = conn.execute("""
-            SELECT o.id,a.lat,a.lng FROM dispatch_jobs j
+            SELECT o.id,a.lat,a.lng,a.fleet FROM dispatch_jobs j
             JOIN orders o ON o.id=j.order_id
             JOIN actors a ON a.id=o.restaurant_id
             WHERE j.due_at <= statement_timestamp() AND o.status='READY'
@@ -45,7 +59,8 @@ def dispatch_one(db, radius):
             UPDATE offers SET state='EXPIRED' WHERE order_id=%s
             AND state='PENDING' AND expires_at<=clock_timestamp()
         """, (oid,))
-        slot = conn.execute(NEAREST, (row["lat"], row["lng"], radius, oid)).fetchone()
+        args = (row["lat"], row["lng"], radius, row["fleet"], oid, oid)
+        slot = conn.execute(NEAREST, args).fetchone()
         if not slot:
             conn.execute("""
                 UPDATE dispatch_jobs SET due_at=clock_timestamp()+interval '1 second'
@@ -134,3 +149,40 @@ def accept(conn, uid, offer_id):
     conn.execute("DELETE FROM dispatch_jobs WHERE order_id=%s", (oid,))
     notify(conn, oid)
     return oid
+
+
+def route(conn, uid):
+    # For two nearby drops sharing a kitchen, the inter-drop leg is symmetric.
+    # Going to the nearer door first minimizes total straight-line distance.
+    rows = conn.execute("""
+        SELECT o.id, o.status, o.restaurant_id, o.drop_lat, o.drop_lng, a.lat,a.lng,
+               earth_distance(ll_to_earth(a.lat,a.lng),
+                              ll_to_earth(o.drop_lat,o.drop_lng)) AS metres
+        FROM orders o JOIN actors a ON a.id=o.restaurant_id
+        WHERE o.rider_id=%s AND o.status IN ('READY','PICKED_UP')
+        ORDER BY o.created_at,o.id
+    """, (uid,)).fetchall()
+    runs = []
+    while rows:
+        first = rows.pop(0)
+        group = [first]
+        for i, other in enumerate(rows):
+            if first["restaurant_id"] == other["restaurant_id"]:
+                near = conn.execute("""
+                    SELECT earth_distance(ll_to_earth(%s,%s),ll_to_earth(%s,%s))<=1000 AS ok
+                """, (first["drop_lat"], first["drop_lng"],
+                      other["drop_lat"], other["drop_lng"])).fetchone()
+                if near["ok"]:
+                    group.append(rows.pop(i))
+                    break
+        stops = []
+        pickups = [o["id"] for o in group if o["status"] == "READY"]
+        if pickups:
+            stops.append({"kind": "pickup", "restaurant_id": first["restaurant_id"],
+                          "lat": first["lat"], "lng": first["lng"],
+                          "orders": pickups})
+        for row in sorted(group, key=lambda o: o["metres"]):
+            stops.append({"kind": "delivery", "order_id": row["id"],
+                          "lat": row["drop_lat"], "lng": row["drop_lng"]})
+        runs.append({"batched": len(group) == 2, "stops": stops})
+    return {"routes": runs}
