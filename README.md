@@ -4,6 +4,10 @@ A Python delivery API for taking paid orders, offering them to nearby riders, an
 
 [Backend modules](app) · [Integration tests](tests) · [Simulator](simulate.py) · [CI runs](https://github.com/omkarrr2533/tomato-live/actions)
 
+![Customer delivery tracking on desktop](docs/desktop.png)
+
+[View the mobile layout](docs/mobile.png)
+
 ## Interactive tracking
 
 Start Compose and open [Tomato Live](http://127.0.0.1:8000/). The app opens a private sample delivery. See the rider move, check the ETA, expand the receipt and ask support about the order. Use **New order** to choose an item and destination. You can cancel while the kitchen is preparing your order, or watch the dispatch worker assign it and click **Finish delivery** after pickup. **My orders** restores previous journeys in the current browser session.
@@ -115,7 +119,7 @@ Admins can GET `/api/ops/orders/{id}/delay` to see the current stage, time in th
 ## How dispatch stays consistent
 
 - **Queue reliability.** READY and the dispatch job commit together. Workers poll due jobs and lock the order with `FOR UPDATE SKIP LOCKED`. A crash rolls back the reservation and leaves the job available.
-- **Distance and freshness.** One location row per rider is updated in place. A GiST index narrows the search to a bounding box. An exact spherical distance filter removes its corners. The server excludes pings at least 60 seconds old. This avoids one scheduled offline timer per rider.
+- **Distance and freshness.** One location row per rider is updated in place. A GiST index narrows the search to a bounding box. An exact spherical distance filter removes its corners. The worker computes the candidate positions once per rider and uses chord distance to rank the matches. Chord and arc distance increase together on a sphere within the delivery radius. The server excludes pings at least 60 seconds old. This avoids one scheduled offline timer per rider.
 - **Parallel workers.** A rider has one slot row per unit of capacity. Pending offers reserve slots. Partial unique indexes allow only one active claim for each order and each slot. If another transaction wins after the candidate read, the insert does nothing and the job stays due.
 - **Expiry.** The worker schedules its next check at the 30-second deadline. The acceptance request locks the order and checks the wall clock again. A late request fails even if the worker has stopped. The worker expires the old claim and tries the next rider. It retries after one second when no candidate exists and skips recently expired riders for 60 seconds.
 - **Capacity release.** Acceptance, cancellation, expiry and delivery all lock the order first. Delivery or cancellation closes the claim in the same transaction, making the slot reusable.
