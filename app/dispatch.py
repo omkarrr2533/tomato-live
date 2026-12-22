@@ -9,30 +9,35 @@ from .security import require
 log = logging.getLogger(__name__)
 
 # Earth box is indexable. Exact distance eliminates the corners of the box.
-# Previously tried riders are considered again only after a cooldown.
+# Materialize positions once per rider, not once per slot. Chord distance (<->)
+# orders points on a sphere exactly like arc distance within our search radius.
 NEAREST = """
-    WITH origin AS (SELECT ll_to_earth(%s, %s) AS p, %s::float8 AS radius)
-    SELECT s.rider_id, s.slot
-    FROM origin, locations l JOIN rider_slots s ON s.rider_id=l.rider_id
-      JOIN actors rider ON rider.id=l.rider_id
-    WHERE l.seen_at > statement_timestamp() - interval '60 seconds'
-      AND rider.fleet IS NOT DISTINCT FROM %s::uuid
-      AND earth_box(p,radius) @> ll_to_earth(l.lat,l.lng)
-      AND earth_distance(p,ll_to_earth(l.lat,l.lng)) <= radius
+    WITH origin AS MATERIALIZED (
+        SELECT ll_to_earth(%s,%s) AS p, %s::float8 AS radius
+    ), nearby AS MATERIALIZED (
+        SELECT l.rider_id, ll_to_earth(l.lat,l.lng) AS pos
+        FROM origin CROSS JOIN locations l JOIN actors r ON r.id=l.rider_id
+        WHERE l.seen_at > statement_timestamp() - interval '60 seconds'
+          AND r.fleet IS NOT DISTINCT FROM %s::uuid
+          AND earth_box(p,radius) @> ll_to_earth(l.lat,l.lng)
+    ), compatible AS MATERIALIZED (
+        SELECT DISTINCT a.rider_id FROM orders a JOIN orders b
+          ON a.restaurant_id=b.restaurant_id
+        WHERE b.id=%s AND a.status='READY' AND a.rider_id IS NOT NULL
+          AND earth_distance(ll_to_earth(a.drop_lat,a.drop_lng),
+                             ll_to_earth(b.drop_lat,b.drop_lng))<=1000
+    )
+    SELECT s.rider_id,s.slot
+    FROM origin CROSS JOIN nearby n JOIN rider_slots s ON s.rider_id=n.rider_id
+    LEFT JOIN compatible c ON c.rider_id=s.rider_id
+    WHERE earth_distance(p,n.pos)<=radius
       AND NOT EXISTS (
           SELECT 1 FROM offers f WHERE f.rider_id=s.rider_id AND f.slot=s.slot
           AND f.state IN ('PENDING','ACCEPTED'))
       AND NOT EXISTS (
           SELECT 1 FROM offers f WHERE f.order_id=%s AND f.rider_id=s.rider_id
           AND f.expires_at > statement_timestamp() - interval '60 seconds')
-    ORDER BY earth_distance(p,ll_to_earth(l.lat,l.lng)),
-      EXISTS (SELECT 1 FROM orders active JOIN orders next_order
-              ON next_order.restaurant_id=active.restaurant_id
-              WHERE active.rider_id=s.rider_id AND active.status='READY'
-              AND next_order.id=%s AND earth_distance(
-                ll_to_earth(active.drop_lat,active.drop_lng),
-                ll_to_earth(next_order.drop_lat,next_order.drop_lng))<=1000) DESC,
-      s.rider_id, s.slot
+    ORDER BY p <-> n.pos, (c.rider_id IS NOT NULL) DESC, s.rider_id, s.slot
     LIMIT 1 FOR UPDATE OF s SKIP LOCKED
 """
 
@@ -54,7 +59,8 @@ def dispatch_one(db, radius):
             UPDATE offers SET state='EXPIRED' WHERE order_id=%s
             AND state='PENDING' AND expires_at<=clock_timestamp()
         """, (oid,))
-        slot = conn.execute(NEAREST, (row["lat"], row["lng"], radius, row["fleet"], oid, oid)).fetchone()
+        args = (row["lat"], row["lng"], radius, row["fleet"], oid, oid)
+        slot = conn.execute(NEAREST, args).fetchone()
         if not slot:
             conn.execute("""
                 UPDATE dispatch_jobs SET due_at=clock_timestamp()+interval '1 second'
