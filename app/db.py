@@ -11,7 +11,7 @@ class Database:
         self.dsn = dsn
         self.pool = QueuePool(
             lambda: psycopg.connect(dsn, row_factory=dict_row, connect_timeout=5),
-            pool_size=12, max_overflow=8, timeout=5, recycle=300,
+            pool_size=16, max_overflow=0, timeout=5, recycle=300,
         )
 
     @contextmanager
