@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Track your order · Tomato Live</title>
+<link rel="icon" href="/assets/logo.svg">
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+ <symbol id="bag" viewBox="0 0 24 24"><path d="M4 7h16l1 12a2 2 0 01-2 2H5a2 2 0 01-2-2L4 7Zm4 2V6a4 4 0 018 0v3"/></symbol>
+ <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+ <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+ <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+ <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+ <symbol id="food" viewBox="0 0 24 24"><path d="M3 3v6q0 3 4 3t4-3V3M7 3v18M20 21V3c-3 1-5 5-5 10h5"/></symbol>
+ <symbol id="home" viewBox="0 0 24 24"><path d="m2 11 10-8 10 8M5 9v12h5v-7h4v7h5V9"/></symbol>
+ <symbol id="bike" viewBox="0 0 24 24"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M2 14h6l3 4h2l4-8 2 5M17 10l-2-5h-3M4 11h6l2 4M3 8V4h6v4z"/></symbol>
+ <symbol id="focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v2m10 8h-2m-8 10v-2M2 12h2"/></symbol>
+ <symbol id="help" viewBox="0 0 24 24"><path d="M4 14v-3a8 8 0 0116 0v5q0 5-7 5"/><rect x="2" y="11" width="5" height="7" rx="2"/><rect x="17" y="11" width="5" height="7" rx="2"/></symbol>
+ <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+ <symbol id="send" viewBox="0 0 24 24"><path d="m3 3 18 9-18 9 3-9-3-9Zm3 9h15"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+</svg>
+<header><div class="wrap bar">
+ <a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="36" height="36">Tomato<span>Live</span></a>
+ <nav><button id="trackTab" aria-current="page"><svg><use href="#pin"/></svg>Tracking</button>
+ <button id="ordersTab"><svg><use href="#bag"/></svg>My orders</button></nav>
+ <a class="docs" href="/docs" target="_blank" rel="noopener">API docs<svg><use href="#arrow"/></svg></a>
+ <button class="profile" id="profile" aria-label="About this demo">OK</button>
+</div></header>
+<main class="wrap">
+ <div id="loading" role="status">Opening your delivery…</div>
+ <section id="offline" hidden><h1>Tracking unavailable</h1><p id="offlineText"></p><button id="retry" class="primary">Try again</button> <a href="/docs">View API docs</a></section>
+ <div id="app" hidden>
+  <div class="title">
+   <div><h1 id="pageTitle">Track your order</h1>
+   <div class="subtitle"><button id="copyButton" title="Copy order ID"><span id="number"></span><svg><use href="#copy"/></svg></button><span id="date"></span></div></div>
+   <button id="new" class="primary"><svg><use href="#plus"/></svg>New order</button>
+  </div>
+  <div id="tracking">
+   <div class="layout">
+    <section class="geo panel" aria-label="Delivery map">
+     <div id="map">
+      <svg id="streets" viewBox="0 0 800 480" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustrated Pune route showing the restaurant, rider and destination">
+       <image href="/assets/map.svg" width="800" height="480"/>
+       <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+        <path id="outline" stroke="white" stroke-width="11"/>
+        <path id="routeLine" stroke="#ea412e" stroke-width="6.5"/>
+        <path id="passed" stroke="#df5743" stroke-width="5" stroke-dasharray="2 10"/>
+       </g>
+       <g class="marker" transform="translate(113 351)">
+        <path fill="#263143" d="M-8-11 0 0 8-11Z"/><circle cy="-29" r="22" fill="#263143" stroke="#fff" stroke-width="3"/>
+        <use class="mapicon" href="#food" width="23" height="23" x="-11.5" y="-40.5"/>
+       </g>
+       <g id="end" class="marker">
+        <path fill="#ea412e" d="M-8-11 0 0 8-11Z"/><circle cy="-29" r="22" fill="#ea412e" stroke="#fff" stroke-width="3"/>
+        <use class="mapicon" href="#home" width="23" height="23" x="-11.5" y="-41"/>
+       </g>
+       <g id="rider" visibility="hidden">
+        <circle fill="#ea412e" opacity=".16" r="39"/><circle class="marker" fill="white" stroke="#ea412e" stroke-width="3" r="25"/>
+        <use href="#bike" class="mapicon scooter" x="-14" y="-15" width="28" height="28"/>
+       </g>
+      </svg>
+      <span id="connection" role="status">Connecting</span>
+      <div class="tools"><button id="zoomIn" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
+       <button id="zoomOut" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
+       <button id="center" aria-label="Fit route"><svg><use href="#focus"/></svg></button></div>
+      <small class="caption">Illustrated route · Pune</small>
+     </div>
+     <div class="places">
+      <div><span class="badge restaurant"><svg><use href="#food"/></svg></span><div><small>Pickup</small><b>Basil &amp; Brick</b><p>Koregaon Park</p></div></div>
+      <span class="connector"></span>
+      <div><span class="badge destination"><svg><use href="#home"/></svg></span><div><small>Deliver to</small><b id="address"></b><p id="area"></p></div></div>
+     </div>
+    </section>
+    <aside class="panel delivery">
+     <div class="arrival"><span id="statusLabel">Estimated arrival</span><h2 id="estimate"></h2><p id="arrivalTime"></p></div>
+     <ol id="progress" aria-label="Order progress"></ol>
+     <div class="partner"><span class="avatar"><svg><use href="#bike"/></svg></span>
+      <div><small>Delivery partner</small><b id="partner"></b></div>
+      <button class="secondary" id="support"><svg><use href="#help"/></svg>Help</button>
+     </div>
+    </aside>
+   </div>
+   <section class="panel receipt">
+    <button id="receiptButton" aria-expanded="false" aria-controls="lines">
+     <span class="badge"><svg><use href="#bag"/></svg></span>
+     <span class="summary"><b>Order details</b><small id="item"></small></span>
+     <b id="total"></b><svg><use href="#chevron"/></svg>
+    </button>
+    <div id="lines" hidden></div>
+   </section>
+   <footer><span>Interactive demo · Simulated deliveries</span><button id="finish" hidden>Finish delivery</button><button id="cancelOrder" hidden>Cancel order</button></footer>
+  </div>
+  <section class="panel" id="history" hidden aria-label="Your orders"></section>
+ </div>
+</main>
+<dialog id="checkout">
+ <button class="x" aria-label="Close"><svg><use href="#close"/></svg></button>
+ <h2>New order</h2><p>Basil &amp; Brick · Koregaon Park</p>
+ <form id="newForm"><label>Choose an item<select id="menu"></select></label>
+ <div class="qty"><b>Quantity</b><button type="button" id="less" aria-label="Remove one"><svg><use href="#minus"/></svg></button>
+ <output id="qty">1</output><button type="button" id="more" aria-label="Add one"><svg><use href="#plus"/></svg></button></div>
+ <label>Deliver to<select id="drop"><option value="home">Home · Kalyani Nagar</option><option value="office">Office · Marigold Park</option></select></label>
+ <p class="fine">Demo payment only. No money will be charged.</p>
+ <button class="primary" id="confirm"></button><p class="error" role="alert"></p></form>
+</dialog>
+<dialog id="chat">
+ <button class="x" aria-label="Close"><svg><use href="#close"/></svg></button><h2>Order support</h2>
+ <p id="chatOrder"></p><div id="messages" aria-live="polite"></div>
+ <div class="prompts"><button>Where is my order?</button><button>Why is it late?</button></div>
+ <form id="ask"><input required maxlength="500" aria-label="Ask about your order" placeholder="Ask about this delivery"><button class="primary" aria-label="Send"><svg><use href="#send"/></svg></button></form>
+</dialog>
+<dialog id="about"><button class="x" aria-label="Close"><svg><use href="#close"/></svg></button>
+ <h2>Tomato Live</h2><p>This demo uses a private customer session, simulated payments and a rider moving along an illustrated route. Your orders stay in this tab for up to 24 hours.</p><p>Open a new order to watch the kitchen, dispatch worker and rider update its status.</p></dialog>
+<dialog id="cancel"><button class="x" aria-label="Close"><svg><use href="#close"/></svg></button><h2>Cancel this order?</h2><p>This will stop preparation and close the demo order.</p><button class="primary" id="confirmCancel">Yes, cancel order</button><button class="secondary" id="keep">Keep order</button><p class="error" role="alert"></p></dialog>
+<div role="status" id="toast" hidden></div>
+</body></html>
