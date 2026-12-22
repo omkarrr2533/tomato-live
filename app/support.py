@@ -68,12 +68,20 @@ def reason(row):
 def track_order(conn, oid, user):
     row = lookup(conn, oid, user, customer_only=True)
     state = view(row)
-    answer = f"Your order is {row['status']}."
-    if state["rider_location"]:
-        answer += f" Last rider position: {row['lat']:.5f}, {row['lng']:.5f}."
+    answer = {
+        "PLACED": "Your order has been placed.",
+        "ACCEPTED": "The restaurant is preparing your order.",
+        "READY": "Your order is ready for pickup.",
+        "PICKED_UP": "Your rider has picked up your order and is on the way.",
+        "DELIVERED": "Your order was delivered.",
+        "CANCELLED": "Your order was cancelled.",
+    }[row["status"]]
+    if state["rider_location"] and row["status"] == "PICKED_UP":
+        answer += f" Your rider is about {row['remaining']/1000:.1f} km away."
     if state["eta_seconds"]:
-        answer += f" Estimated arrival in {math.ceil(state['eta_seconds'] / 60)} minutes."
-    elif state["eta_seconds"] is None:
+        minutes = math.ceil(state["eta_seconds"] / 60)
+        answer += f" Estimated arrival in {minutes} minute{'s' if minutes != 1 else ''}."
+    elif state["eta_seconds"] is None and row["status"] != "CANCELLED":
         answer += " No current ETA is available."
     return {"order": state, "answer": answer}
 

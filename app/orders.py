@@ -7,14 +7,16 @@ from .db import notify
 from .security import require
 
 
-def create_order(conn, user, payload, key):
+def create_order(conn, user, payload, key, *, demo=False):
     user.check("customer")
     require(user.role == "customer", 403, "customer_only", "Use a customer identity")
     body = payload.model_dump(mode="json")
     digest = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
     restaurant = conn.execute(
-        "SELECT 1 FROM actors WHERE id = %s AND role = 'restaurant'",
-        (payload.restaurant_id,),
+        """SELECT 1 FROM actors r JOIN actors c ON c.id=%s
+           WHERE r.id=%s AND r.role='restaurant' AND c.role='customer'
+           AND (r.fleet IS NOT NULL)=%s AND (c.fleet IS NOT NULL)=%s""",
+        (user.id, payload.restaurant_id, demo, demo),
     ).fetchone()
     require(restaurant, 404, "no_restaurant", "Restaurant does not exist")
     row = conn.execute("""
@@ -25,6 +27,8 @@ def create_order(conn, user, payload, key):
     """, (user.id, payload.restaurant_id, payload.delivery.lat, payload.delivery.lng,
           payload.total, Jsonb(body["items"]), key, digest)).fetchone()
     if row:
+        conn.execute("INSERT INTO order_events(order_id,status) VALUES (%s,'PLACED')",
+                     (row["id"],))
         return row["id"], True
     old = conn.execute("""
         SELECT id,request_hash FROM orders WHERE customer_id=%s AND request_key=%s
@@ -84,6 +88,7 @@ def transition(conn, user, oid, target):
             require(row["rider_id"], 409, "unassigned", "Awaiting a rider")
     conn.execute("UPDATE orders SET status=%s, status_at=clock_timestamp() WHERE id=%s",
                  (target, oid))
+    conn.execute("INSERT INTO order_events(order_id,status) VALUES (%s,%s)", (oid, target))
     if target == "READY":
         conn.execute("INSERT INTO dispatch_jobs(order_id) VALUES (%s)", (oid,))
     if target in {"CANCELLED", "DELIVERED"}:

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -84,3 +85,5 @@ class OrderView(BaseModel):
     delivery: Point
     rider_location: Point | None
     eta_seconds: int | None
+    created_at: datetime
+    status_at: datetime

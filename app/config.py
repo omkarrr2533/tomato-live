@@ -11,6 +11,7 @@ class Settings:
     radius_m: int = 5000
     workers: int = 2
     support_per_minute: int = 30
+    demo: bool = False
 
     @classmethod
     def load(cls):
@@ -22,6 +23,7 @@ class Settings:
             radius_m=int(os.getenv("DISPATCH_RADIUS_M", "5000")),
             workers=int(os.getenv("DISPATCH_WORKERS", "2")),
             support_per_minute=int(os.getenv("SUPPORT_PER_MINUTE", "30")),
+            demo=os.getenv("ENABLE_DEMO", "false").lower() in {"1", "true", "yes"},
         )
         if len(settings.jwt_key) < 32 or not settings.webhook_secret:
             raise ValueError("Set a random JWT_SECRET of 32+ characters and a webhook secret")

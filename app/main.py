@@ -1,15 +1,17 @@
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import FastAPI, Header, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
-from . import dispatch, orders, support
+from . import demo, dispatch, orders, support
 from .actors import provision
 from .config import Settings
 from .db import Database
@@ -37,6 +39,21 @@ async def lifespan(app):
 
 app = FastAPI(title="Tomato Live", version="1.0.0", lifespan=lifespan,
               description="Amounts use integer minor units. Authenticate with a bearer JWT.")
+
+
+web = Path(__file__).with_name("web")
+app.include_router(demo.router)
+app.mount("/assets", StaticFiles(directory=web), name="assets")
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(web / "index.html", headers={
+        "Cache-Control": "no-cache",
+        "Content-Security-Policy": "default-src 'self'; object-src 'none'; "
+                                   "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        "Referrer-Policy": "no-referrer",
+    })
 
 
 def error(status, code, message):
@@ -171,3 +188,37 @@ def delay(id: UUID, user: User, request: Request):
         code, detail = support.reason(row)
         return {"order_id": id, "status": row["status"], "stage_seconds": row["stage_seconds"],
                 "delay_reason": code, "detail": detail}
+
+
+@app.get("/api/orders/{id}/events", tags=["Orders"])
+def events(id: UUID, user: User, request: Request):
+    """Persisted transition history, scoped to the same participants as GET /orders/{id}."""
+    with request.app.state.db.transaction() as conn:
+        lookup(conn, id, user)
+        rows = conn.execute("""
+            SELECT status,occurred_at FROM order_events WHERE order_id=%s ORDER BY occurred_at
+        """, (id,)).fetchall()
+        return {"events": rows}
+
+
+@app.get("/api/riders/{id}/route", tags=["Riders"])
+def route(id: UUID, user: User, request: Request):
+    """Return the current pickup and ordered delivery stops for this rider."""
+    user.check("rider", id)
+    with request.app.state.db.transaction() as conn:
+        return dispatch.route(conn, id)
+
+
+@app.get("/api/ops/dispatch", tags=["Support"])
+def queue_metrics(user: User, request: Request):
+    user.check("admin")
+    with request.app.state.db.transaction() as conn:
+        return conn.execute("""
+            SELECT count(*) AS queued,
+              count(*) FILTER (WHERE j.due_at<=now()) AS due,
+              coalesce(max(extract(epoch FROM now()-o.status_at))::int,0) AS oldest_seconds,
+              (SELECT count(*) FROM locations l JOIN actors r ON r.id=l.rider_id
+               WHERE r.fleet IS NULL AND l.seen_at>now()-interval '60 seconds') AS online_riders
+            FROM dispatch_jobs j JOIN orders o ON o.id=j.order_id
+            JOIN actors a ON a.id=o.restaurant_id WHERE a.fleet IS NULL
+        """).fetchone()
