@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: tomato
+      POSTGRES_USER: tomato
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tomato -d tomato"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - tomato_pg:/var/lib/postgresql/data
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://tomato:${POSTGRES_PASSWORD}@db:5432/tomato
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:?set WEBHOOK_SECRET in .env}
+      ENABLE_EVAL: ${ENABLE_EVAL:-false}
+      DISPATCH_WORKERS: ${DISPATCH_WORKERS:-2}
+      DISPATCH_RADIUS_M: ${DISPATCH_RADIUS_M:-5000}
+      SUPPORT_PER_MINUTE: ${SUPPORT_PER_MINUTE:-30}
+    ports:
+      - "127.0.0.1:8000:8000"
+volumes:
+  tomato_pg:

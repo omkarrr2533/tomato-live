@@ -1,0 +1,8 @@
+*
+!app/
+!app/*.py
+!app/schema.sql
+!requirements.txt
+!simulate.py
+**/__pycache__/
+**/*.pyc
