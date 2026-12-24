@@ -92,6 +92,11 @@ def transition(conn, user, oid, target):
     if target == "READY":
         conn.execute("INSERT INTO dispatch_jobs(order_id) VALUES (%s)", (oid,))
     if target in {"CANCELLED", "DELIVERED"}:
+        if row["rider_id"]:
+            conn.execute("""
+                DELETE FROM locations l USING live_trips t
+                WHERE l.rider_id=t.rider_id AND t.order_id=%s
+            """, (oid,))
         conn.execute("DELETE FROM dispatch_jobs WHERE order_id=%s", (oid,))
         conn.execute("""
             UPDATE offers SET state=%s WHERE order_id=%s AND state IN ('PENDING','ACCEPTED')

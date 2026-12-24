@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -11,13 +12,22 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
-from . import demo, dispatch, orders, support
+from . import demo, dispatch, live, orders, support
 from .actors import provision
 from .config import Settings
 from .db import Database
 from .models import NewOrder, OrderView, Point, Question, Seed, Transition, Webhook
 from .security import Problem, User, require, verify_signature
 from .tracking import Gateway, lookup, view
+
+
+async def expire_trips(db):
+    while True:
+        try:
+            await run_in_threadpool(live.purge, db)
+        except Exception:
+            logging.exception("Could not expire private trips")
+        await asyncio.sleep(300)
 
 
 @asynccontextmanager
@@ -29,9 +39,12 @@ async def lifespan(app):
     gateway = app.state.gateway = Gateway(db)
     workers = dispatch.Workers(db, settings)
     workers.start()
+    expiry = asyncio.create_task(expire_trips(db))
     try:
         yield
     finally:
+        expiry.cancel()
+        await asyncio.gather(expiry, return_exceptions=True)
         await run_in_threadpool(workers.close)
         await run_in_threadpool(gateway.close)
         db.pool.dispose()
@@ -43,11 +56,27 @@ app = FastAPI(title="Tomato Live", version="1.0.0", lifespan=lifespan,
 
 web = Path(__file__).with_name("web")
 app.include_router(demo.router)
+app.include_router(live.router)
 app.mount("/assets", StaticFiles(directory=web), name="assets")
 
 
 @app.get("/", include_in_schema=False)
+@app.get("/rider", include_in_schema=False)
 def home():
+    return FileResponse(web / "live.html", headers={
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' https://unpkg.com; "
+                                   "style-src 'self' https://unpkg.com 'unsafe-inline'; "
+                                   "img-src 'self' data: https://tile.openstreetmap.org; "
+                                   "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; "
+                                   "form-action 'self'",
+        "Permissions-Policy": "geolocation=(self)",
+        "Referrer-Policy": "strict-origin",
+    })
+
+
+@app.get("/demo", include_in_schema=False)
+def simulation():
     return FileResponse(web / "index.html", headers={
         "Cache-Control": "no-cache",
         "Content-Security-Policy": "default-src 'self'; object-src 'none'; "
@@ -144,6 +173,7 @@ def location(id: UUID, body: Point, user: User, request: Request):
     user.check("rider", id)
     require(user.role == "rider", 403, "rider_only", "Use the rider token")
     with request.app.state.db.transaction() as conn:
+        live.check_ping(conn, id)
         dispatch.ping(conn, id, body)
     return {"online": True}
 
