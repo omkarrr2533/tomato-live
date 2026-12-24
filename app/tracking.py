@@ -9,6 +9,7 @@ from threading import Event, Thread
 import psycopg
 from fastapi.concurrency import run_in_threadpool
 
+from . import roads
 from .security import require
 
 
@@ -46,6 +47,9 @@ def eta(row):
         return None
     if row["rider_id"] and row["seen_at"] is None:
         return None
+    road_eta = roads.cached_eta(row)
+    if road_eta is not None:
+        return road_eta
     if status == "PICKED_UP":
         metres, wait = row["remaining"], 0
     else:

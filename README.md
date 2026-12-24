@@ -4,13 +4,25 @@ A Python delivery API for taking paid orders, offering them to nearby riders, an
 
 [Backend modules](app) · [Integration tests](tests) · [Simulator](simulate.py) · [CI runs](https://github.com/omkarrr2533/tomato-live/actions)
 
-![Customer delivery tracking on desktop](docs/desktop.png)
+[Open the live app](https://tomato-live-8g9u.onrender.com/) · [API reference](https://tomato-live-8g9u.onrender.com/docs) · [Health](https://tomato-live-8g9u.onrender.com/health)
 
-[View the mobile layout](docs/mobile.png)
+## Track a delivery with two phones
 
-## Interactive tracking
+1. On the customer phone, choose **Drop-off** and **Use my location**. Check the accuracy. Select pickup on the street map or enter its latitude and longitude. You can also enter both points manually. The blue dot stays local to your browser. Only the selected stops become part of the order.
+2. Enter the package and value, then create the delivery. This is a pickup you arrange yourself. The app acknowledges a ready package and uses the challenge's signed mock payment. It doesn't purchase food, take money or contact a restaurant.
+3. Send the single-use rider link privately to a trusted person near pickup. The link grants the rider role to the first person who redeems it. Keep both tabs open. Sessions use per-tab storage and expire after 24 hours. Closing a tab can lose access.
+4. The rider opens the link on a phone, joins, allows GPS and accepts the offer within 30 seconds. Stay within 5 km of pickup (default). If the offer expires, wait for dispatch to retry. Only the assigned rider sees the drop-off. Keep the page in the foreground and use the controls only while safely stopped.
+5. Confirm pickup and delivery on the rider phone. The customer sees GPS updates, order status and estimated arrival. A rider can pause sharing. A stale fix disappears after 60 seconds. Closing a tab or suspending the browser can interrupt updates. Use HTTPS or localhost.
 
-Start Compose and open [Tomato Live](http://127.0.0.1:8000/). The app opens a private sample delivery. See the rider move, check the ETA, expand the receipt and ask support about the order. Use **New order** to choose an item and destination. You can cancel while the kitchen is preparing your order, or watch the dispatch worker assign it and click **Finish delivery** after pickup. **My orders** restores previous journeys in the current browser session.
+The private fleet uses the same PostgreSQL dispatch queue, offers, capacity slots and authenticated SSE as the public contract. The invitation UUID travels in a URL fragment, is redeemed via POST and is stored as a digest on the server. Real device locations never enter the simulator or public evaluation fleet. Current rider coordinates are overwritten on each fix and removed at completion. A periodic cleanup removes expired private trips and associated records in batches.
+
+The map uses [Leaflet](https://leafletjs.com/) and [OpenStreetMap](https://www.openstreetmap.org/copyright). OSRM selects the quickest returned driving route, going through pickup until collection. It excludes current traffic. Route requests use stored coordinates and run outside database transactions. A bounded cache and one-request-per-second budget protect the shared routing service. The app labels a distance-based estimate if routing fails. [FOSSGIS](https://routing.openstreetmap.de/about.html) processes and logs route coordinates, and the browser fetches map tiles from OpenStreetMap. Use non-sensitive stops on this evaluation instance. For a larger deployment, set `OSRM_URL` to a dedicated driving router base URL, provide a dedicated tile service, restrict account creation and configure abuse protection.
+
+## Optional simulator
+
+Start Compose and open [the simulator](http://127.0.0.1:8000/demo). The app opens a private sample delivery. See the rider move, check the ETA, expand the receipt and ask support about the order. Use **New order** to choose an item and destination. You can cancel while the kitchen is preparing your order, or watch the dispatch worker assign it and click **Finish delivery** after pickup. **My orders** restores previous journeys in the current browser session.
+
+[Desktop simulation](docs/desktop.png) · [Mobile simulation](docs/mobile.png)
 
 The map is an illustrated Pune route. Addresses, rider names, motion and payments are simulated. The dashboard reads real PostgreSQL records through the order, tracking and support APIs. The browser holds a 24-hour demo customer token in session storage. It never receives a provider secret or another role's token.
 

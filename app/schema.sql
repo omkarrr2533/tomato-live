@@ -104,3 +104,13 @@ CREATE TABLE IF NOT EXISTS rate_buckets (
     minute timestamptz NOT NULL,
     calls integer NOT NULL
 );
+
+-- One customer and one isolated dispatch fleet per private trip.
+CREATE TABLE IF NOT EXISTS live_trips (
+    customer_id uuid PRIMARY KEY REFERENCES actors,
+    order_id uuid UNIQUE REFERENCES orders ON DELETE CASCADE,
+    invite_hash bytea UNIQUE,
+    rider_id uuid UNIQUE REFERENCES actors,
+    expires_at timestamptz NOT NULL DEFAULT clock_timestamp() + interval '24 hours'
+);
+CREATE INDEX IF NOT EXISTS live_expiry ON live_trips(expires_at);
