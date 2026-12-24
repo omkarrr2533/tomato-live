@@ -8,7 +8,8 @@ button{background:none;border:0;cursor:pointer;padding:0;display:flex;align-item
 button:disabled{cursor:default;opacity:.53}
 button:focus-visible,a:focus-visible,input:focus,select:focus{outline:3px solid #3576df;outline-offset:3px}
 a{color:inherit;text-decoration:none}
-svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.85;fill:none;stroke-linejoin:round;stroke-linecap:round;flex:none}
+/* Leave the Leaflet overlay at its map-sized SVG dimensions. */
+button svg,.eyebrow svg,.privacy svg,.mark svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.85;fill:none;stroke-linejoin:round;stroke-linecap:round;flex:none}
 header,nav,.brand,.row,.summary,.eyebrow,.privacy{display:flex;align-items:center}
 header,.row,.summary{justify-content:space-between}
 header{height:72px;padding:0 3vw;border-bottom:1px solid var(--line);position:relative;z-index:3;background:white}
