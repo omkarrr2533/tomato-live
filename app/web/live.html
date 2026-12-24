@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live deliveries · Tomato Live</title>
+<link rel="icon" href="/assets/logo.svg">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<link rel="stylesheet" href="/assets/live.css">
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script defer src="/assets/live.js"></script>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="gps" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v2m10 8h-2m-8 10v-2M2 12h2"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+<symbol id="store" viewBox="0 0 24 24"><path d="M4 11v10h16V11M3 8l2-5h14l2 5v1a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0V8Zm6 13v-6h6v6"/></symbol>
+<symbol id="bike" viewBox="0 0 24 24"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M2 14h6l3 4h2l4-8 2 5M17 10l-2-5h-3M4 11h6l2 4M3 8V4h6v4z"/></symbol>
+<symbol id="arr" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="share" viewBox="0 0 24 24"><path d="M12 15V2M7 7l5-5 5 5M5 10H3v11h18V10h-2"/></symbol>
+<symbol id="fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 9 4v5c0 5-4 9-9 11-5-2-9-6-9-11V6l9-4Zm-4 9 3 3 5-5"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2"/></symbol>
+</svg>
+<header>
+<a href="/" class="brand"><img src="/assets/logo.svg" alt="">Tomato Live</a>
+<nav><button id="guide">How it works</button><a href="/demo">Simulator</a><a class="docs" href="/docs">API docs ↗</a></nav>
+</header>
+<main>
+<section class="mapwrap" aria-label="Delivery map">
+<div id="map"></div>
+<div id="hint" class="pill">Tap the map to set pickup</div>
+<button id="fitRoute" title="Fit route" aria-label="Fit route"><svg><use href="#fit"/></svg></button>
+<div id="tiles" hidden>Map unavailable. Check your connection or enter coordinates.</div>
+</section>
+<aside>
+<div id="setup" hidden>
+<div class="eyebrow"><svg><use href="#bike"/></svg> Customer</div>
+<h1>New delivery</h1>
+<p>Set two stops and invite your rider to share their live location.</p>
+<div class="stops">
+<button class="stop" id="pickup" aria-pressed="true"><i><svg><use href="#store"/></svg></i><span>Pickup<strong id="from">Select pickup on map</strong></span></button>
+<button class="stop" id="delivery" aria-pressed="false"><i><svg><use href="#pin"/></svg></i><span>Drop-off<strong id="to">Select delivery point</strong></span></button>
+</div>
+<div class="row tools">
+<button id="locate"><svg><use href="#gps"/></svg>Use my location</button>
+<button id="manual">Enter coordinates</button>
+</div>
+<p class="note" id="located" role="status"></p>
+<div class="row details">
+<label>Package<select id="item"><option>Meal box</option><option>Pizza</option><option>Groceries</option></select></label>
+<label>Value (₹)<input type="number" id="amount" inputmode="decimal" min="0.01" max="100000" step="0.01" value="249"></label>
+</div>
+<p class="note">For a ready pickup. Payment is mocked. No charge or restaurant purchase.</p>
+<button id="create" class="primary" disabled>Create delivery <svg><use href="#arr"/></svg></button>
+<p class="privacy"><svg><use href="#shield"/></svg>Only invite a trusted rider. The rider sees your drop-off after accepting. OSRM receives route coordinates. Trips expire in 24 hours.</p>
+</div>
+<div id="join" hidden>
+<div class="eyebrow"><svg><use href="#bike"/></svg> Rider</div>
+<h1>Join a delivery</h1>
+<p id="joinMsg">Use this invitation on the phone you’ll carry. You choose when to share GPS.</p>
+<button id="redeem" class="primary">Join as rider <svg><use href="#arr"/></svg></button>
+<p class="privacy">This link works once. Keep this browser tab open during the trip.</p>
+</div>
+<div id="journey" hidden>
+<div class="row"><div class="eyebrow" id="role"></div><small id="orderNo"></small></div>
+<h1 id="phase"></h1>
+<p id="description"></p>
+<div id="estimate" hidden>
+<div class="row"><strong id="eta"></strong><b id="distance"></b></div>
+<div id="basis"></div>
+</div>
+<div class="summary"><b id="parcel"></b><span id="price"></span></div>
+<div id="invitation" hidden>
+<button id="shareLink" class="primary"><svg><use href="#share"/></svg>Share rider link</button>
+<button id="copyLink" class="secondary"><svg><use href="#copy"/></svg>Copy private link</button>
+<input id="linkValue" readonly aria-label="Private rider link" hidden>
+<p class="note">Send this one-time link privately to your rider’s phone. Keep this page open to follow the delivery.</p>
+</div>
+<div id="riderControls" hidden>
+<button id="action" class="primary" hidden></button>
+<button id="gpsToggle" class="secondary">Start sharing GPS</button>
+<p id="gpsState" class="note"></p>
+<a class="more" id="navigate" target="_blank" rel="noopener noreferrer">Directions in Google Maps ↗</a>
+</div>
+<div id="helpBox" hidden>
+<button class="secondary" id="support">Where is my order?</button>
+<button class="textBtn" id="delay">Why is it late?</button>
+<p id="answer" role="status"></p>
+</div>
+<button id="cancel" class="textBtn" hidden>Cancel delivery</button>
+<button id="again" class="primary" hidden>New delivery</button>
+</div>
+<button id="stopLocal" class="textBtn" hidden>Stop showing my position</button>
+<p id="message" role="alert"></p>
+<button class="textBtn" id="retry" hidden>Try again</button>
+</aside>
+</main>
+<dialog id="coords"><form method="dialog">
+<h2 id="coordTitle">Set point</h2>
+<label>Latitude<input id="lat" type="number" min="-90" max="90" step="any" required></label>
+<label>Longitude<input id="lng" type="number" min="-180" max="180" step="any" required></label>
+<button class="primary" value="save">Set point</button>
+<button class="textBtn" formnovalidate value="cancel">Cancel</button>
+</form></dialog>
+<dialog id="info">
+<h2>Track a real delivery</h2>
+<p><b>1. Choose your stops</b><br>Select pickup or drop-off. Use GPS for that point, tap the map or enter coordinates. A drop-off stays fixed even if you move.</p>
+<p><b>2. Invite your rider</b><br>Share the one-time link privately. The rider opens it on a second phone near the pickup, shares GPS and accepts the offer within 30 seconds.</p>
+<p><b>3. Follow the route</b><br>Leave the rider page open in the foreground. The rider confirms collection and delivery when safely stopped. Road estimates exclude live traffic.</p>
+<p class="note">OpenStreetMap serves map tiles. FOSSGIS processes and logs routing coordinates. <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">Routing privacy ↗</a></p>
+<button class="primary" id="closeInfo">Got it</button>
+</dialog>
+</body>
+</html>
