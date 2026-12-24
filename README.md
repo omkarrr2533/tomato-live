@@ -155,3 +155,9 @@ python simulate.py --orders 300 --riders 100 --timeout 120
 ```
 
 Use a fresh isolated service with evaluation enabled and the same webhook secret as the simulator. Pass `--url` for a deployed instance. The simulator creates real test rows, moves riders every five seconds and races two accepts per offer. It fails if both succeed, if delivery ownership changes, if pending offers exceed capacity or if the timeout expires. It reports observed load and the 95th percentile from the READY request to accepted response, including polling and network time. These synthetic journeys do not simulate real driving times.
+
+
+## AI usage log
+
+- 2026-12-24: ChatGPT (Skydive) reviewed the repository, live app and CI results, and drafted ARCHITECTURE.md. It tested a synthetic delivery, the evaluator actor endpoint and incognito page loading. Outdoor GPS and every endpoint were not manually verified.
+- - This entry covers the submission-readiness review only; earlier AI-assisted development should be recorded separately.
